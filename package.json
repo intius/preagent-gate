@@ -1,0 +1,62 @@
+{
+  "name": "preagent-gate",
+  "version": "0.1.0",
+  "description": "Zero-dependency, fail-closed pre-agent security gate for CI coding agents: blocks config poisoning (CVE-2026-12537 class), sanitizes untrusted GitHub inputs, and emits SARIF 2.1.0.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Intius <333781163+intius@users.noreply.github.com>",
+  "homepage": "https://github.com/intius/preagent-gate#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/intius/preagent-gate.git"
+  },
+  "bugs": {
+    "url": "https://github.com/intius/preagent-gate/issues"
+  },
+  "keywords": [
+    "ai-security",
+    "coding-agents",
+    "github-actions",
+    "prompt-injection",
+    "config-poisoning",
+    "sarif",
+    "ci-security",
+    "claude-code",
+    "gemini-cli",
+    "codex",
+    "zero-dependencies"
+  ],
+  "bin": {
+    "preagent-gate": "./dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "action.yml",
+    "examples",
+    "README.md",
+    "LICENSE",
+    "SECURITY.md"
+  ],
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "clean": "node -e \"const fs=require('node:fs');fs.rmSync('dist',{recursive:true,force:true});fs.rmSync('dist-test',{recursive:true,force:true})\"",
+    "build": "npm run clean && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run build && tsc -p tsconfig.test.json && node --test dist-test/test/*.test.js",
+    "test:src": "node --test --experimental-strip-types test/*.test.ts",
+    "self-scan": "node dist/cli.js check --repo . --format text --fail-on high",
+    "verify": "npm run typecheck && npm test && npm run self-scan"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0"
+  }
+}

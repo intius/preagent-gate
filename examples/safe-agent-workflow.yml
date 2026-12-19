@@ -1,0 +1,56 @@
+name: Safe AI Agent Triage (Example)
+
+on:
+  issues:
+    types: [opened, edited]
+
+permissions:
+  contents: read
+  issues: read
+
+jobs:
+  preagent-gate:
+    runs-on: ubuntu-latest
+    outputs:
+      blocked: ${{ steps.body_gate.outputs.blocked }}
+    steps:
+      - name: Checkout trusted default branch
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Sanitize untrusted issue title
+        id: title_gate
+        uses: intius/preagent-gate@v0
+        env:
+          # Pass untrusted content via env / inputs, never inline inside `run:`
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+        with:
+          mode: workspace
+          input-text: ${{ env.ISSUE_TITLE }}
+          input-source: github_issue_title
+          wrap: nonce
+          sanitized-file: ${{ runner.temp }}/quarantined-title.txt
+          fail-on: high
+
+      - name: Scan workspace and sanitize untrusted issue body
+        id: body_gate
+        uses: intius/preagent-gate@v0
+        env:
+          ISSUE_BODY: ${{ github.event.issue.body }}
+        with:
+          mode: workspace
+          input-text: ${{ env.ISSUE_BODY }}
+          input-source: github_issue_body
+          wrap: nonce
+          sanitized-file: ${{ runner.temp }}/quarantined-issue.txt
+          sarif-file: ${{ runner.temp }}/preagent-gate.sarif
+          fail-on: high
+
+      - name: Invoke your sandboxed agent only if both gates passed
+        if: steps.title_gate.outputs.blocked == 'false' && steps.body_gate.outputs.blocked == 'false'
+        run: |
+          echo "Quarantined title ready at ${{ runner.temp }}/quarantined-title.txt"
+          echo "Quarantined body ready at ${{ runner.temp }}/quarantined-issue.txt"
+          # Pass both quarantined files into a sandboxed, least-privilege agent run.
+          # Never grant write-all tokens or expose cloud OIDC secrets to untrusted runs.

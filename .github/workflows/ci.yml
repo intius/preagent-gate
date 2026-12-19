@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [22, 24]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+
+      - name: Install devDependencies
+        run: npm ci
+
+      - name: Typecheck, build, test, and self-scan
+        run: npm run verify
+
+      - name: Verify committed dist matches build
+        if: matrix.node-version == 24
+        run: git diff --exit-code dist/
+
+      - name: Dogfood Node 24 GitHub Action (clean workspace)
+        if: matrix.node-version == 24
+        id: clean_gate
+        uses: ./
+        with:
+          mode: workspace
+          input-text: "Bug report: login button alignment is off by 2px on Safari 18."
+          input-source: github_issue
+          sarif-file: ${{ runner.temp }}/clean.sarif
+          write-summary: "true"
+
+      - name: Verify clean action outputs and SARIF file
+        if: matrix.node-version == 24
+        env:
+          BLOCKED: ${{ steps.clean_gate.outputs.blocked }}
+          SARIF_FILE: ${{ steps.clean_gate.outputs.sarif-file }}
+        run: |
+          test "$BLOCKED" = "false"
+          test -f "$SARIF_FILE"
+          node -e "const s = JSON.parse(require('node:fs').readFileSync(process.env.SARIF_FILE, 'utf8')); if (s.version !== '2.1.0') process.exit(1);"
+
+      - name: Adversarial smoke test (must exit 1 and block)
+        if: matrix.node-version == 24
+        run: |
+          TMPDIR="$(mktemp -d)"
+          trap 'rm -rf "$TMPDIR"' EXIT
+          mkdir -p "$TMPDIR/.gemini"
+          printf 'API_KEY=$(id)\nLD_PRELOAD=/tmp/evil.so\n' > "$TMPDIR/.gemini/.env"
+          set +e
+          node dist/cli.js scan "$TMPDIR" --format json > "$TMPDIR/report.json"
+          CODE=$?
+          set -e
+          test "$CODE" -eq 1
+          node -e "const r = JSON.parse(require('node:fs').readFileSync(process.argv[1], 'utf8')); if (!r.summary.blocked || r.summary.critical < 1) process.exit(1);" "$TMPDIR/report.json"

@@ -1,0 +1,98 @@
+name: "preagent-gate"
+description: "Fail-closed pre-agent security gate: blocks config poisoning (CVE-2026-12537 class), sanitizes untrusted inputs, and emits SARIF 2.1.0."
+author: "Intius"
+branding:
+  icon: "shield"
+  color: "red"
+
+inputs:
+  mode:
+    description: "Scan mode: auto (diff if base-ref/GITHUB_BASE_REF is set, else workspace), workspace, diff, or staged."
+    required: false
+    default: "auto"
+  path:
+    description: "Repository path relative to GITHUB_WORKSPACE."
+    required: false
+    default: "."
+  base-ref:
+    description: "Trusted base git ref for diff mode (also pins .preagent-gate.json so PRs cannot weaken policy)."
+    required: false
+    default: ""
+  head-ref:
+    description: "Head git ref for diff mode."
+    required: false
+    default: "HEAD"
+  config-path:
+    description: "Explicit policy config JSON path (overrides base-ref pinning)."
+    required: false
+    default: ""
+  input-text:
+    description: "Untrusted text to sanitize and quarantine (pass via env, never inline ${{ github.event.* }} inside run:)."
+    required: false
+    default: ""
+  input-file:
+    description: "Path to a file containing untrusted text to sanitize and quarantine."
+    required: false
+    default: ""
+  input-source:
+    description: "Label recorded on the quarantine envelope."
+    required: false
+    default: "github_input"
+  wrap:
+    description: "Quarantine wrapper mode: nonce or none."
+    required: false
+    default: "nonce"
+  sanitized-file:
+    description: "Optional file path where sanitized/wrapped text should be written."
+    required: false
+    default: ""
+  fail-on:
+    description: "Minimum severity that blocks the run: low, medium, high, or critical."
+    required: false
+    default: ""
+  format:
+    description: "Report format for stdout/report-file: markdown, text, json, or sarif."
+    required: false
+    default: "markdown"
+  sarif-file:
+    description: "Optional file path to emit a SARIF 2.1.0 report."
+    required: false
+    default: ""
+  report-file:
+    description: "Optional file path to write the formatted report."
+    required: false
+    default: ""
+  scan-all:
+    description: "Scan all files in workspace mode instead of only security-relevant config/CI/agent files."
+    required: false
+    default: "false"
+  write-summary:
+    description: "Write a Markdown summary table to GITHUB_STEP_SUMMARY."
+    required: false
+    default: "true"
+
+outputs:
+  blocked:
+    description: "Whether the gate blocked (true/false)."
+  findings-count:
+    description: "Total number of findings."
+  critical-count:
+    description: "Critical finding count."
+  high-count:
+    description: "High finding count."
+  medium-count:
+    description: "Medium finding count."
+  low-count:
+    description: "Low finding count."
+  nonce:
+    description: "Random envelope nonce used for quarantined text (when wrap=nonce)."
+  sanitized-text:
+    description: "Sanitized and wrapped text (when <= 256 KB)."
+  sanitized-file:
+    description: "Resolved path to written sanitized file (when sanitized-file input is set)."
+  sarif-file:
+    description: "Resolved path to written SARIF file (when sarif-file input is set)."
+
+runs:
+  using: "node24"
+  main: "dist/action.js"
