@@ -27,7 +27,7 @@ inputs:
     required: false
     default: ""
   input-text:
-    description: "Untrusted text to sanitize and quarantine (pass via env, never inline ${{ github.event.* }} inside run:)."
+    description: "Untrusted text to sanitize and quarantine (pass via env, never interpolate untrusted event fields directly inside run:)."
     required: false
     default: ""
   input-file:
