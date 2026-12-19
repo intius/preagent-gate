@@ -1,5 +1,5 @@
 name: "preagent-gate"
-description: "Fail-closed pre-agent security gate: blocks config poisoning (CVE-2026-12537 class), sanitizes untrusted inputs, and emits SARIF 2.1.0."
+description: "Block CI coding-agent config poisoning (CVE-2026-12537), sanitize untrusted inputs, and emit SARIF 2.1.0."
 author: "Intius"
 branding:
   icon: "shield"
